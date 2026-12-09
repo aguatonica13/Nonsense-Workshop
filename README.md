@@ -1,0 +1,49 @@
+# Nonsense Workshop
+
+A V-Slice Friday Night Funkin' mod.
+
+## Song
+
+- **Verified** — stage `wikiPage`. A scrolling Wikipedia page on a black
+  background, seen through the same fisheye lens as *Bumfuzzle* and *Dogsong*.
+  No characters are drawn.
+
+## Stage `wikiPage`
+
+- The page scrolls from the start of the song.
+- The scroll speeds up a little on each camera bop and then eases back, so the
+  page still ends in the same place.
+- The page is pinned to the screen, so the camera zoom does not move it.
+- The characters, the health bar, the icons, the opponent arrows and the
+  judgement and combo popups are hidden.
+- The player arrows sit in the middle of the screen.
+- A death restarts the song at once.
+
+## Event `Split Notes`
+
+Add the event in the chart editor and pick `On` or `Off` in the dropdown.
+
+- `On` — the left pair of arrows moves to the left side of the screen and the
+  right pair moves to the right side, each with a small space at the edge.
+- `Off` — the arrows go back to the middle.
+
+Notes, hold notes, hold covers and splashes move with their arrow. A song
+start, a retry or a restart always puts the arrows back in the middle.
+
+The space at the edge and the gap between a pair scale with the screen width,
+so the event also fits a phone.
+
+## Files
+
+| Path | What it does |
+| --- | --- |
+| `scripts/stages/wikiPage.hxc` | the stage |
+| `scripts/events/SplitNotes.hxc` | the Split Notes event |
+| `scripts/modules/WikiMiddlescroll.hxc` | middle scroll for the chart editor |
+| `data/stages/wikiPage.json` | stage props and the hidden characters |
+| `shared/shaders/inverseFisheye.frag` | the lens shader |
+| `shared/images/wiki/page.png` | the page art |
+
+## Install
+
+Put the folder in `mods/` of a V-Slice build and start the game.
