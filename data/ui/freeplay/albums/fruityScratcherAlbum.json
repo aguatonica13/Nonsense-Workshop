@@ -1,0 +1,7 @@
+{
+  "version": "1.0.0",
+  "name": "Fruity Scratcher",
+  "artists": ["NonsenseNH"],
+  "albumArtAsset": "freeplay/albumRoll/fruityScratcherAlbum",
+  "albumTitleAsset": "freeplay/albumRoll/nhStuffText"
+}

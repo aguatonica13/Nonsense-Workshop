@@ -1,0 +1,42 @@
+{
+ "version": "2.2.4",
+ "songName": "Fruity Scratcher",
+ "artist": "NonsenseNH",
+ "charter": "Agua Tonica",
+ "offsets": { },
+ "playData": {
+  "difficulties": [
+   "hard"
+  ],
+  "characters": {
+   "player": "bf",
+   "girlfriend": "gf",
+   "opponent": "dad",
+   "opponentVocals": [
+    "dad"
+   ],
+   "playerVocals": [
+    "bf"
+   ]
+  },
+  "stage": "mainStage",
+  "noteStyle": "funkin",
+  "ratings": {
+   "easy": 0,
+   "normal": 0,
+   "hard": 5
+  },
+  "album": "fruityScratcherAlbum",
+  "stickerPack": "default",
+  "previewEnd": 0
+ },
+ "generatedBy": "Friday Night Funkin' - v0.8.6",
+ "timeChanges": [
+  {
+   "t": 0,
+   "b": 0,
+   "bpm": 106,
+   "bt": [4, 4, 4, 4]
+  }
+ ]
+}

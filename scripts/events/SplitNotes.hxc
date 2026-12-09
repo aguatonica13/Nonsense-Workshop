@@ -1,0 +1,422 @@
+import funkin.play.event.ScriptedSongEvent;
+import funkin.data.event.SongEventSchema;
+import funkin.data.event.SongEventSchema.SongEventFieldType;
+import funkin.play.PlayState;
+import flixel.FlxG;
+
+/**
+ * "Split Notes" event.
+ *
+ * value1 = On  -> the left pair of lanes goes to the left side and the right
+ *                 pair goes to the right side, with a small space at the edge
+ * value1 = Off -> normal, the lanes lock back in place
+ *
+ * The four arrows move. Notes and hold notes get a drawing offset, so their
+ * own offsets are kept. Hold covers and splashes are put back at their lane,
+ * so the whole effect stays on the arrows.
+ *
+ * A new song, a retry or a restart always puts everything back in the middle.
+ */
+class SplitNotes extends ScriptedSongEvent
+{
+	var target:Bool = false;
+	var blend:Float = 0.0;
+	var lastBlend:Float = 0.0;
+
+	// Receptor position for each lane when the line is normal.
+	var baseX:Array<Float> = [0.0, 0.0, 0.0, 0.0];
+
+	// Receptor position for each lane when the line is spread out.
+	var sideX:Array<Float> = [0.0, 0.0, 0.0, 0.0];
+
+	var hasBase:Bool = false;
+	var owner:Dynamic = null;
+
+	// Drawing offset that notes and hold notes use on their own.
+	var noteOffset:Array<Float> = [0.0, 0.0, 0.0, 0.0];
+	var noteKnown:Array<Bool> = [false, false, false, false];
+	var holdOffset:Array<Float> = [0.0, 0.0, 0.0, 0.0];
+	var holdKnown:Array<Bool> = [false, false, false, false];
+
+	// Normal x of a cover and of a splash, for each lane.
+	var coverBase:Array<Float> = [0.0, 0.0, 0.0, 0.0];
+	var coverBaseKnown:Array<Bool> = [false, false, false, false];
+	var splashBase:Array<Float> = [0.0, 0.0, 0.0, 0.0];
+	var splashBaseKnown:Array<Bool> = [false, false, false, false];
+
+	public function new()
+	{
+		super("Split Notes");
+	}
+
+	override function handleEvent(data:Dynamic):Void
+	{
+		var raw:Dynamic = null;
+		try { raw = data.getDynamic("value1"); } catch (e:Dynamic) {}
+		if (raw == null) return;
+
+		var value:String = Std.string(raw);
+		target = (value == "1" || value == "On");
+	}
+
+	override function onStateChangeBegin(event):Void
+	{
+		hardReset();
+	}
+
+	function onSongStart(event):Void
+	{
+		putBack();
+		hardReset();
+	}
+
+	override function onSongRetry(event):Void
+	{
+		putBack();
+		hardReset();
+	}
+
+	function hardReset():Void
+	{
+		target = false;
+		blend = 0.0;
+		lastBlend = 0.0;
+		hasBase = false;
+		owner = null;
+
+		baseX = [0.0, 0.0, 0.0, 0.0];
+		sideX = [0.0, 0.0, 0.0, 0.0];
+
+		noteOffset = [0.0, 0.0, 0.0, 0.0];
+		noteKnown = [false, false, false, false];
+		holdOffset = [0.0, 0.0, 0.0, 0.0];
+		holdKnown = [false, false, false, false];
+
+		coverBase = [0.0, 0.0, 0.0, 0.0];
+		coverBaseKnown = [false, false, false, false];
+		splashBase = [0.0, 0.0, 0.0, 0.0];
+		splashBaseKnown = [false, false, false, false];
+	}
+
+	/** Put the arrows and every sprite back in the normal layout. */
+	function putBack():Void
+	{
+		if (!hasBase) return;
+
+		var ps:Dynamic = null;
+		try { ps = PlayState.instance.playerStrumline; } catch (e:Dynamic) {}
+		if (ps == null) return;
+
+		var rec:Array<Dynamic> = null;
+		try { rec = ps.strumlineNotes.members; } catch (e:Dynamic) {}
+		if (rec == null) return;
+
+		for (i in 0...4)
+		{
+			if (rec[i] == null) continue;
+			try { rec[i].x = baseX[i]; } catch (e:Dynamic) {}
+		}
+
+		clearOffsets(ps.notes, noteOffset, noteKnown);
+		clearOffsets(ps.holdNotes, holdOffset, holdKnown);
+		putBackBase(ps.noteHoldCovers, coverBase, coverBaseKnown);
+		putBackBase(ps.noteSplashes, splashBase, splashBaseKnown);
+	}
+
+	function clearOffsets(group:Dynamic, arr:Array<Float>, known:Array<Bool>):Void
+	{
+		if (group == null) return;
+
+		var members:Array<Dynamic> = null;
+		try { members = group.members; } catch (e:Dynamic) {}
+		if (members == null) return;
+
+		for (n in members)
+		{
+			if (n == null) continue;
+			var lane:Int = laneOf(n);
+			if (lane < 0 || lane > 3) continue;
+			if (!known[lane]) continue;
+			try { n.offset.x = arr[lane]; } catch (e:Dynamic) {}
+		}
+	}
+
+	function putBackBase(group:Dynamic, arr:Array<Float>, known:Array<Bool>):Void
+	{
+		if (group == null) return;
+
+		var members:Array<Dynamic> = null;
+		try { members = group.members; } catch (e:Dynamic) {}
+		if (members == null) return;
+
+		for (n in members)
+		{
+			if (n == null) continue;
+			var lane:Int = laneOf(n);
+			if (lane < 0 || lane > 3) continue;
+			if (!known[lane]) continue;
+			try { n.x = arr[lane]; } catch (e:Dynamic) {}
+		}
+	}
+
+	override function onUpdate(event):Void
+	{
+		var state:PlayState = PlayState.instance;
+		if (state == null) return;
+		if (state.subState != null) return;
+
+		var ps:Dynamic = null;
+		try { ps = state.playerStrumline; } catch (e:Dynamic) {}
+		if (ps == null) return;
+
+		var rec:Array<Dynamic> = null;
+		try { rec = ps.strumlineNotes.members; } catch (e:Dynamic) {}
+		if (rec == null || rec.length < 4) return;
+
+		if (state != owner)
+		{
+			owner = state;
+			hasBase = false;
+			blend = 0.0;
+			lastBlend = 0.0;
+		}
+
+		var dt:Float = FlxG.elapsed;
+		if (dt < 0) dt = 0;
+		if (dt > 0.05) dt = 0.05;
+
+		// Smooth slide instead of a jump.
+		var goal:Float = target ? 1.0 : 0.0;
+		blend += (goal - blend) * (1 - Math.exp(-dt * 9));
+		if (Math.abs(goal - blend) < 0.001) blend = goal;
+
+		var wasActive:Bool = lastBlend > 0;
+		lastBlend = blend;
+
+		// While the event is off, only watch the normal layout. Nothing is
+		// moved, so the stage and the game keep full control.
+		if (blend <= 0 && !wasActive)
+		{
+			for (i in 0...4)
+			{
+				if (rec[i] == null) return;
+				baseX[i] = rec[i].x;
+			}
+			computeSideX(rec);
+			hasBase = true;
+
+			learnBase(ps.noteHoldCovers, coverBase, coverBaseKnown);
+			learnBase(ps.noteSplashes, splashBase, splashBaseKnown);
+			return;
+		}
+
+		if (!hasBase)
+		{
+			for (i in 0...4)
+			{
+				if (rec[i] == null) return;
+				baseX[i] = rec[i].x;
+			}
+			computeSideX(rec);
+			hasBase = true;
+		}
+
+		// Move the four arrows.
+		for (i in 0...4)
+		{
+			var r:Dynamic = rec[i];
+			if (r == null) continue;
+			try { r.x = baseX[i] + (sideX[i] - baseX[i]) * blend; } catch (e:Dynamic) {}
+		}
+
+		// Notes and hold notes keep their own place and move by their offset.
+		shiftOffsets(ps.notes, noteOffset, noteKnown);
+		shiftOffsets(ps.holdNotes, holdOffset, holdKnown);
+
+		// Covers and splashes are put at their lane, so they stay on it.
+		shiftBase(ps.noteHoldCovers, coverBase, coverBaseKnown);
+		shiftBase(ps.noteSplashes, splashBase, splashBaseKnown);
+	}
+
+	/**
+	 * Each pair goes to its own side, with MARGIN of empty space at the
+	 * screen edge. The two lanes of a pair keep their normal gap.
+	 */
+	function computeSideX(rec:Array<Dynamic>):Void
+	{
+		var width:Float = 0;
+		try { width = rec[0].width; } catch (e:Dynamic) {}
+		if (width <= 0) width = 104;
+
+		var margin:Float = getMargin();
+
+		// The normal gap between two lanes.
+		var step:Float = (baseX[3] - baseX[0]) / 3;
+		if (step <= 0) step = width + 8;
+
+		// On a narrow screen the pair must still fit in its own half of the
+		// screen, so the gap gets smaller when it has to.
+		var room:Float = FlxG.width / 2 - margin - 8;
+		if (room > width && step + width > room) step = room - width;
+
+		// Left pair: lanes 0 and 1, on the left side.
+		sideX[0] = margin;
+		sideX[1] = margin + step;
+
+		// Right pair: lanes 2 and 3, on the right side.
+		sideX[3] = FlxG.width - margin - width;
+		sideX[2] = sideX[3] - step;
+	}
+
+	/**
+	 * Space between the outer arrows and the screen edge. A part of the screen
+	 * width, so a phone and a wide screen both keep a small space at the edge.
+	 */
+	function getMargin():Float
+	{
+		var margin:Float = FlxG.width * 0.05;
+		if (margin < 24) margin = 24;
+		if (margin > 96) margin = 96;
+		return margin;
+	}
+
+	function learnBase(group:Dynamic, arr:Array<Float>, known:Array<Bool>):Void
+	{
+		if (group == null) return;
+
+		var members:Array<Dynamic> = null;
+		try { members = group.members; } catch (e:Dynamic) {}
+		if (members == null) return;
+
+		for (n in members)
+		{
+			if (n == null) continue;
+
+			var lane:Int = laneOf(n);
+			if (lane < 0 || lane > 3) continue;
+
+			if (!known[lane])
+			{
+				try
+				{
+					arr[lane] = n.x;
+					known[lane] = true;
+				}
+				catch (e:Dynamic) {}
+			}
+		}
+	}
+
+	function shiftBase(group:Dynamic, arr:Array<Float>, known:Array<Bool>):Void
+	{
+		if (group == null) return;
+
+		var members:Array<Dynamic> = null;
+		try { members = group.members; } catch (e:Dynamic) {}
+		if (members == null) return;
+
+		for (n in members)
+		{
+			if (n == null) continue;
+
+			var lane:Int = laneOf(n);
+			if (lane < 0 || lane > 3) continue;
+
+			// A sprite that appears during the split is still at its normal
+			// place when it is first seen, so its base can be learned here.
+			if (!known[lane])
+			{
+				try { arr[lane] = n.x; } catch (e:Dynamic) {}
+				known[lane] = true;
+			}
+
+			var shift:Float = (sideX[lane] - baseX[lane]) * blend;
+			try { n.x = arr[lane] + shift; } catch (e:Dynamic) {}
+		}
+	}
+
+	function shiftOffsets(group:Dynamic, arr:Array<Float>, known:Array<Bool>):Void
+	{
+		if (group == null) return;
+
+		var members:Array<Dynamic> = null;
+		try { members = group.members; } catch (e:Dynamic) {}
+		if (members == null) return;
+
+		for (n in members)
+		{
+			if (n == null) continue;
+
+			var lane:Int = laneOf(n);
+			if (lane < 0 || lane > 3) continue;
+
+			if (!known[lane])
+			{
+				try { arr[lane] = n.offset.x; } catch (e:Dynamic) {}
+				known[lane] = true;
+			}
+
+			var shift:Float = (sideX[lane] - baseX[lane]) * blend;
+			try { n.offset.x = arr[lane] - shift; } catch (e:Dynamic) {}
+		}
+	}
+
+	function laneOf(n:Dynamic):Int
+	{
+		var dir:Dynamic = null;
+
+		try { dir = n.noteData.getDirection(); } catch (e:Dynamic) {}
+		if (dir == null) { try { dir = n.noteDirection; } catch (e:Dynamic) {} }
+		if (dir == null) { try { dir = n.direction; } catch (e:Dynamic) {} }
+		if (dir == null)
+		{
+			try
+			{
+				if (n.holdNote != null) dir = n.holdNote.noteDirection;
+			}
+			catch (e:Dynamic) {}
+		}
+		if (dir == null) return nearestBaseLane(n);
+
+		var lane:Int = 0;
+		try { lane = dir; } catch (e:Dynamic) { return nearestBaseLane(n); }
+
+		lane = lane % 4;
+		if (lane < 0) lane += 4;
+		return lane;
+	}
+
+	/** Splashes have no direction, so use the lane they sit on. */
+	function nearestBaseLane(n:Dynamic):Int
+	{
+		var x:Float = 0;
+		try { x = n.x; } catch (e:Dynamic) { return -1; }
+
+		var best:Int = -1;
+		var bestDist:Float = 0;
+
+		for (i in 0...4)
+		{
+			var dist:Float = Math.abs(baseX[i] - x);
+			if (best == -1 || dist < bestDist)
+			{
+				best = i;
+				bestDist = dist;
+			}
+		}
+
+		return best;
+	}
+
+	override function getEventSchema()
+	{
+		return [
+			{
+				name: 'value1',
+				title: 'Value 1',
+				type: SongEventFieldType.ENUM,
+				keys: ['On' => '1', 'Off' => '2']
+			}
+		];
+	}
+}

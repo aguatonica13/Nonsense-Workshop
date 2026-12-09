@@ -1,0 +1,15 @@
+{
+  "title": "NonsenseNH Workshop'",
+  "description": "This Mods takes a handful of Songs from NonsenseNH and makes them playable.",
+  "contributors": [
+    {
+      "name": "AguaTonica",
+      "description": "Water Bottle :)",
+      "role": "Director, Porter, Coder",
+      "url": "https://www.youtube.com/@aguatonica"
+    }
+  ],
+  "api_version": "0.8.0",
+  "mod_version": "1.0.0",
+  "license": "Apache-2.0"
+}

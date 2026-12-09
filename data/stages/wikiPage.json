@@ -1,0 +1,45 @@
+{
+	"version": "1.0.1",
+	"name": "Wiki Page",
+	"cameraZoom": 1.0,
+	"props": [
+		{
+			"name": "bg",
+			"assetPath": "#000000",
+			"zIndex": -100,
+			"position": [-160, -140],
+			"scale": [1600, 1000],
+			"scroll": [0.0, 0.0],
+			"alpha": 1.0
+		},
+		{
+			"name": "wikiPage",
+			"assetPath": "wiki/page",
+			"zIndex": 10,
+			"position": [0, 0],
+			"scale": [1.0, 1.0],
+			"scroll": [0.0, 0.0],
+			"alpha": 1.0
+		}
+	],
+	"characters": {
+		"bf": {
+			"zIndex": 300,
+			"position": [989.5, 885],
+			"cameraOffsets": [0, 0],
+			"alpha": 0.0
+		},
+		"dad": {
+			"zIndex": 200,
+			"position": [335, 885],
+			"cameraOffsets": [0, 0],
+			"alpha": 0.0
+		},
+		"gf": {
+			"zIndex": 100,
+			"position": [751.5, 787],
+			"cameraOffsets": [0, 0],
+			"alpha": 0.0
+		}
+	}
+}

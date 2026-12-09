@@ -7,8 +7,8 @@ A V-Slice Friday Night Funkin' mod.
 All mod files are in one ZIP: **https://files.catbox.moe/z84p4x.zip** (35 MB).
 Unzip it and put the folder in the `mods` folder of a V-Slice build.
 
-This repository only holds the text files and this README, because the git push
-needs a sign-in. The large files (songs, video, page art) are in the ZIP above.
+All mod files are now in this repository, so the GitHub "Code -> Download ZIP"
+button (or the release asset) gives you the whole mod. The ZIP above is a backup.
 
 ## Song
 

@@ -1,0 +1,7 @@
+{
+  "version": "1.0.0",
+  "name": "AutoCorrection",
+  "artists": ["NonsenseNH"],
+  "albumArtAsset": "freeplay/albumRoll/autoCorrectionAlbum",
+  "albumTitleAsset": "freeplay/albumRoll/nhStuffText"
+}

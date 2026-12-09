@@ -1,0 +1,277 @@
+import funkin.play.stage.Stage;
+import funkin.play.PlayState;
+import funkin.Conductor;
+import flixel.addons.display.FlxRuntimeShader;
+import openfl.filters.ShaderFilter;
+import flixel.FlxG;
+
+/**
+ * Wikipedia page stage for "Verified".
+ *
+ * - Black background, only the page shows.
+ * - Every character stays invisible, no matter which character it is.
+ * - Fisheye lens shader on the game camera, like Bumfuzzle and Dogsong.
+ * - Scrolls the page from top to bottom over the length of the song.
+ 	 * - The page is pinned to the screen and scales from its top-left corner,
+	 *   so it fills the screen and stays aligned.
+ * - Hides the opponent strumline, the health bar, and keeps the player
+ *   strumline in the middle.
+ * - When you die, the song restarts at once, like the restart song key.
+ */
+class WikiPageStage extends Stage
+{
+	// Length of songs/verified/Inst.ogg in milliseconds.
+	// Change this if the song audio gets longer or shorter.
+	var songLengthMs:Float = 117728;
+
+	// Time the page has been moving, in milliseconds. It starts at the
+	// countdown, so the page moves before the song begins.
+	var scrollMs:Float = 0;
+	// Countdown time before the song begins, in milliseconds.
+	var leadInMs:Float = 0;
+	var songStarted:Bool = false;
+
+	// Extra forward move during a camera bop, in milliseconds of scroll.
+	// It rises and falls smoothly and always ends at 0.
+	var punch:Float = 0;
+
+	var page:StageProp = null;
+	var lens:FlxRuntimeShader = null;
+	var lensFilter:ShaderFilter = null;
+
+	public function new()
+	{
+		super('wikiPage');
+	}
+
+	function onCreate(event:ScriptEvent):Void
+	{
+		super.onCreate(event);
+		page = getNamedProp('wikiPage');
+
+		// Black background behind the page and behind the lens corners.
+		// Only the game camera. The note camera must stay see-through.
+		if (PlayState.instance != null && PlayState.instance.camGame != null)
+		{
+			PlayState.instance.camGame.bgColor = 0xFF000000;
+		}
+
+		// Fisheye lens, the same shader and strength as Bumfuzzle and Dogsong.
+		// If the shader cannot load, the stage still runs without it.
+		var fragText:String = null;
+		try { fragText = Assets.getText(Paths.frag('inverseFisheye')); } catch (e:Dynamic) {}
+
+		if (fragText != null && fragText.length > 0)
+		{
+			try
+			{
+				lens = new FlxRuntimeShader(fragText);
+				lens.setFloat('strength', 0.13);
+				lensFilter = new ShaderFilter(lens);
+				FlxG.camera.filters = [lensFilter];
+			}
+			catch (e:Dynamic) {}
+		}
+	}
+
+	/**
+	 * Hide every character as it gets added, so only the stage shows.
+	 */
+	override function addCharacter(character:BaseCharacter, charType:CharacterType):Void
+	{
+		super.addCharacter(character, charType);
+		hideChar(character);
+	}
+
+	/**
+	 * Restart from the top when the song starts again.
+	 */
+	function onSongRetry(event:Dynamic):Void
+	{
+		super.onSongRetry(event);
+		scrollMs = 0;
+		leadInMs = 0;
+		songStarted = false;
+		punch = 0;
+	}
+
+	/**
+	 * No "Game Over" screen: the song restarts instead.
+	 */
+	function onGameOver(event:Dynamic):Void
+	{
+		try { event.cancel(); } catch (e:Dynamic) {}
+	}
+
+	function onUpdate(event:UpdateScriptEvent):Void
+	{
+		super.onUpdate(event);
+
+		var playState = PlayState.instance;
+		if (playState != null)
+		{
+			// Hide the opponent strumline (receptors + notes).
+			if (playState.opponentStrumline != null)
+			{
+				var opp = playState.opponentStrumline;
+				opp.visible = false;
+				opp.alpha = 0;
+				// Newly spawned notes default to visible, so hide them every frame.
+				opp.strumlineNotes.forEach(function(n:Dynamic):Void { if (n != null) { n.visible = false; n.alpha = 0; } });
+				opp.notes.forEach(function(n:Dynamic):Void { if (n != null) { n.visible = false; n.alpha = 0; } });
+				opp.holdNotes.forEach(function(n:Dynamic):Void { if (n != null) { n.visible = false; n.alpha = 0; } });
+				opp.noteHoldCovers.forEach(function(n:Dynamic):Void { if (n != null) { n.visible = false; n.alpha = 0; } });
+				opp.noteSplashes.forEach(function(n:Dynamic):Void { if (n != null) { n.visible = false; n.alpha = 0; } });
+			}
+
+			// Center the player strumline (middlescroll).
+			if (playState.playerStrumline != null)
+			{
+				var ps = playState.playerStrumline;
+				var w:Float = ps.width;
+				if (w <= 0) w = 480;
+				ps.x = (FlxG.width - w) / 2;
+			}
+
+			// Hide the health bar and its two icons.
+			try { if (playState.healthBar != null) playState.healthBar.visible = false; } catch (e:Dynamic) {}
+			try { if (playState.healthBarBG != null) playState.healthBarBG.visible = false; } catch (e:Dynamic) {}
+			try { if (playState.iconP1 != null) playState.iconP1.visible = false; } catch (e:Dynamic) {}
+			try { if (playState.iconP2 != null) playState.iconP2.visible = false; } catch (e:Dynamic) {}
+
+			// Hide the judgement popup ("Sick", "Good", ...) and the combo
+			// number popup that counts the notes in a row.
+			var pops:Dynamic = null;
+			try { pops = playState.comboPopUps; } catch (e:Dynamic) {}
+			if (pops != null)
+			{
+				var popMembers:Array<Dynamic> = null;
+				try { popMembers = pops.members; } catch (e:Dynamic) {}
+				if (popMembers != null)
+				{
+					for (p in popMembers)
+					{
+						if (p == null) continue;
+						try { p.visible = false; p.alpha = 0; } catch (e:Dynamic) {}
+					}
+				}
+			}
+
+			// Death: reset the song at once, the same way the restart key does.
+			// Keep the health above zero so the engine never opens Game Over.
+			var health:Dynamic = null;
+			try { health = playState.health; } catch (e:Dynamic) {}
+			if (health != null && health <= 0)
+			{
+				playState.health = 1;
+				try { playState.needsReset = true; } catch (e:Dynamic) {}
+			}
+		}
+
+		// Keep every character hidden, even after a character change.
+		hideChar(getBoyfriend());
+		hideChar(getOpponent());
+		hideChar(getGirlfriend());
+
+		// The game camera can drop its filter list. Put the lens back.
+		if (lensFilter != null && FlxG.camera != null)
+		{
+			if (FlxG.camera.filters == null || FlxG.camera.filters.length == 0)
+			{
+				FlxG.camera.filters = [lensFilter];
+			}
+		}
+
+		if (page == null)
+		{
+			page = getNamedProp('wikiPage');
+			if (page == null) return;
+		}
+
+		var cam = FlxG.camera;
+		if (cam == null) return;
+
+		var camW:Float = cam.width;
+		var camH:Float = cam.height;
+		var zoom:Float = cam.zoom;
+		if (zoom <= 0) zoom = 1;
+
+		// Below the base zoom, shrink the page to keep it on the screen.
+		// Above the base zoom the page grows from the middle: that is the
+		// camera bop, and it stays centered instead of moving sideways.
+		var fit:Float = (zoom < 1) ? zoom : 1.0;
+
+		// Pin the page to the screen so the camera pan cannot move it.
+		// The origin and the offset must be zero, or the page scales and
+		// draws away from its x and y corner.
+		page.scrollFactor.set(0, 0);
+		page.origin.set(0, 0);
+		page.offset.set(0, 0);
+
+		// One page pixel column maps to one screen pixel column.
+		var s:Float = camW / page.frameWidth;
+		page.scale.set(s, s);
+
+		// Left edge on the left edge of the screen.
+		page.x = camW / 2 - camW / (2 * fit);
+
+		// Top edge on the top edge at the start, bottom edge on the bottom
+		// edge at the end, in world units (the camera zoom scales them).
+		var pageWorldH:Float = page.frameHeight * s;
+		var top:Float = camH / 2 - camH / (2 * fit);
+		var travel:Float = pageWorldH - camH / fit;
+		if (travel < 0) travel = 0;
+
+		// Count real time from the countdown, not from the song start.
+		var dt:Float = FlxG.elapsed;
+		if (dt < 0) dt = 0;
+		if (dt > 0.05) dt = 0.05;
+		scrollMs += dt * 1000;
+
+		// Remember how long the countdown took, so the page still ends
+		// exactly at the end of the song.
+		var songPos:Float = 0;
+		try { songPos = Conductor.instance.songPosition; } catch (e:Dynamic) {}
+		if (!songStarted && songPos >= 0)
+		{
+			songStarted = true;
+			leadInMs = scrollMs;
+		}
+
+		var totalMs:Float = leadInMs + songLengthMs;
+		if (totalMs <= 0) totalMs = songLengthMs;
+
+		var progress:Float = scrollMs / totalMs;
+		if (progress < 0) progress = 0;
+		if (progress > 1) progress = 1;
+
+		// Speed up only while the camera bops. No camera bop (0) means no
+		// speed up. The extra move follows the bop smoothly and falls back
+		// to 0, so the last page still lands in place.
+		var baseZoom:Float = 1.0;
+		try { baseZoom = PlayState.instance.currentCameraZoom; } catch (e:Dynamic) {}
+		if (baseZoom <= 0) baseZoom = 1.0;
+
+		var zoomBop:Float = zoom - baseZoom;
+		if (zoomBop < 0) zoomBop = 0;
+
+		var targetPunch:Float = zoomBop * 15000;
+		if (targetPunch > 700) targetPunch = 700;
+
+		// Smooth rise and fall instead of an instant jump.
+		var follow:Float = 1 - Math.exp(-dt * 9);
+		punch += (targetPunch - punch) * follow;
+		if (punch < 0.5) punch = 0;
+
+		var extra:Float = (punch / totalMs) * travel;
+
+		page.y = top - (progress * travel + extra);
+	}
+
+	function hideChar(c:Dynamic):Void
+	{
+		if (c == null) return;
+		c.visible = false;
+		c.alpha = 0;
+	}
+}
