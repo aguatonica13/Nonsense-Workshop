@@ -139,24 +139,6 @@ class WikiPageStage extends Stage
 			try { if (playState.iconP1 != null) playState.iconP1.visible = false; } catch (e:Dynamic) {}
 			try { if (playState.iconP2 != null) playState.iconP2.visible = false; } catch (e:Dynamic) {}
 
-			// Hide the judgement popup ("Sick", "Good", ...) and the combo
-			// number popup that counts the notes in a row.
-			var pops:Dynamic = null;
-			try { pops = playState.comboPopUps; } catch (e:Dynamic) {}
-			if (pops != null)
-			{
-				var popMembers:Array<Dynamic> = null;
-				try { popMembers = pops.members; } catch (e:Dynamic) {}
-				if (popMembers != null)
-				{
-					for (p in popMembers)
-					{
-						if (p == null) continue;
-						try { p.visible = false; p.alpha = 0; } catch (e:Dynamic) {}
-					}
-				}
-			}
-
 			// Death: reset the song at once, the same way the restart key does.
 			// Keep the health above zero so the engine never opens Game Over.
 			var health:Dynamic = null;

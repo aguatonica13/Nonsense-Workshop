@@ -22,8 +22,8 @@ button (or the release asset) gives you the whole mod. The ZIP above is a backup
 - The scroll speeds up a little on each camera bop and then eases back, so the
   page still ends in the same place.
 - The page is pinned to the screen, so the camera zoom does not move it.
-- The characters, the health bar, the icons, the opponent arrows and the
-  judgement and combo popups are hidden.
+- The characters, the health bar, the icons and the opponent arrows are hidden.
+- The rating popup and the combo number popup stay visible.
 - The player arrows sit in the middle of the screen.
 - A death restarts the song at once.
 
