@@ -2,6 +2,14 @@
 
 A V-Slice Friday Night Funkin' mod.
 
+## Download
+
+All mod files are in one ZIP: **https://files.catbox.moe/z84p4x.zip** (35 MB).
+Unzip it and put the folder in the `mods` folder of a V-Slice build.
+
+This repository only holds the text files and this README, because the git push
+needs a sign-in. The large files (songs, video, page art) are in the ZIP above.
+
 ## Song
 
 - **Verified** — stage `wikiPage`. A scrolling Wikipedia page on a black
