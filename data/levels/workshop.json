@@ -1,0 +1,20 @@
+{
+	"version": "1.0.0",
+	"titleAsset": "storymenu/titles/week1",
+	"props": [],
+	"capsule": {
+		"offsets": [
+			0,
+			0
+		],
+		"name": "workshop"
+	},
+	"background": "#F9CF51",
+	"songs": [
+		"verified",
+		"fruity-scratcher",
+		"autocorrection"
+	],
+	"visible": false,
+	"name": "WORKSHOP"
+}

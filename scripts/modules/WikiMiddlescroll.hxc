@@ -1,0 +1,55 @@
+import funkin.modding.module.Module;
+import funkin.play.PlayState;
+import funkin.play.notes.Strumline;
+import flixel.FlxG;
+
+/**
+ * Keeps the player strumline in the middle of the screen for "Verified".
+ *
+ * The stage script also does this, but the chart editor's playtest does not
+ * always run the stage script. A module runs in every state, so the notes are
+ * in the middle in the playtest too.
+ */
+class WikiMiddlescroll extends Module
+{
+	public function new()
+	{
+		super("WikiMiddlescroll", 5);
+	}
+
+	override function onUpdate(event)
+	{
+		super.onUpdate(event);
+
+		var state:PlayState = PlayState.instance;
+		if (state == null) return;
+		if (state.subState != null) return;
+
+		// Only this song or this stage.
+		var songId:String = "";
+		try
+		{
+			if (state.currentSong != null) songId = state.currentSong.id;
+		}
+		catch (e:Dynamic) {}
+
+		var stageId:String = "";
+		try
+		{
+			if (state.currentStage != null) stageId = state.currentStage.id;
+		}
+		catch (e:Dynamic) {}
+
+		if (songId != "verified" && stageId != "wikiPage") return;
+
+		var ps:Strumline = null;
+		try { ps = state.playerStrumline; } catch (e:Dynamic) {}
+		if (ps == null) return;
+
+		var width:Float = 0;
+		try { width = ps.width; } catch (e:Dynamic) {}
+		if (width <= 0) width = 480;
+
+		try { ps.x = (FlxG.width - width) / 2; } catch (e:Dynamic) {}
+	}
+}

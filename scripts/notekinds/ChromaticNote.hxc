@@ -1,0 +1,271 @@
+import funkin.play.notes.notekind.NoteKind;
+import funkin.modding.events.HitNoteScriptEvent;
+import funkin.play.PlayState;
+import flixel.FlxG;
+import flixel.FlxCamera;
+import flixel.tweens.FlxTween;
+import flixel.addons.display.FlxRuntimeShader;
+import openfl.filters.ShaderFilter;
+import openfl.filters.BitmapFilter;
+
+/**
+ * "Chromatic Note" note kind.
+ *
+ * When the player hits one of these notes, the red and the blue channel of the
+ * picture get pulled apart for a short moment and then fall back to normal.
+ *
+ * The split goes on the cameras that draw the picture, so the stage, the
+ * characters, the notes, the health bar and the text all show it.
+ *
+ * The filters that the game already has on a camera are kept, for example the
+ * fisheye lens of the "wikiPage" stage. This script only adds its own filter
+ * and takes it away again when the split ends.
+ *
+ * Nothing happens when the opponent hits the note, and nothing happens when the
+ * player misses it.
+ *
+ * This script is kept cheap on purpose:
+ * - the shader and the filter are built one time and then reused;
+ * - only the cameras that really draw get the filter, not all of them, because
+ *   every extra camera is one more full screen shader pass;
+ * - a second hit while the flash is still running only changes the strength, so
+ *   the filter list of a camera is not built again;
+ * - the shader reads the picture two times per pixel, and one time in the last
+ *   frames of the flash.
+ */
+class ChromaticNote extends NoteKind
+{
+	// How long the split lasts, in seconds. It is a quick flash, not a slow one.
+	var duration:Float = 0.25;
+
+	// 0.0 = no split, 1.0 = full split. The shader reads this as its uniform.
+	var peak:Float = 1.0;
+
+	var shader:FlxRuntimeShader = null;
+	var filter:ShaderFilter = null;
+	var tween:FlxTween = null;
+
+	// The cameras that carry the filter at this moment.
+	var cameras:Array<Dynamic> = [];
+
+	public function new(?unknown:String)
+	{
+		super('Chromatic Note', 'Hit note: a quick chromatic aberration on the whole screen, notes, HUD and text.');
+	}
+
+	override function onNoteHit(event:HitNoteScriptEvent):Void
+	{
+		super.onNoteHit(event);
+
+		var note:Dynamic = null;
+		try { note = event.note; } catch (e:Dynamic) {}
+		if (note == null) return;
+
+		// Only a player hit flashes the screen, not a hit of the opponent.
+		var playerHit:Bool = true;
+		try { playerHit = note.noteData.getMustHitNote(); } catch (e:Dynamic) {}
+		if (!playerHit) return;
+
+		trigger();
+	}
+
+	/** Start the flash and let it fall back to normal. */
+	function trigger():Void
+	{
+		if (!build()) return;
+
+		apply(peak);
+
+		if (tween != null)
+		{
+			try { tween.cancel(); } catch (e:Dynamic) {}
+		}
+		tween = null;
+
+		var top:Float = peak;
+		var dur:Float = duration;
+		var s:Dynamic = this;
+
+		try
+		{
+			tween = FlxTween.num(0.0, 1.0, dur, null, function(p) { s.setStrength(top * (1 - p) * (1 - p)); }, function(_) { s.finish(); });
+		}
+		catch (e:Dynamic)
+		{
+			// A tween that cannot be built must not leave the screen split.
+			finish();
+		}
+	}
+
+	/** Build the shader and the filter one time, then reuse them. */
+	function build():Bool
+	{
+		if (filter != null) return true;
+
+		var frag:String = loadFrag();
+		if (frag == null) return false;
+
+		try
+		{
+			shader = new FlxRuntimeShader(frag);
+			filter = new ShaderFilter(shader);
+			setStrength(0.0);
+		}
+		catch (e:Dynamic)
+		{
+			shader = null;
+			filter = null;
+			return false;
+		}
+
+		return true;
+	}
+
+	/** The shader text: the mod file first, then a copy inside this script. */
+	function loadFrag():String
+	{
+		var keys:Array<String> = ['chromaticAberration', 'shaders/chromaticAberration'];
+		for (key in keys)
+		{
+			try
+			{
+				var text:String = Assets.getText(Paths.frag(key));
+				if (text != null && text.length > 0 && text.indexOf('gl_FragColor') >= 0) return text;
+			}
+			catch (e:Dynamic) {}
+		}
+
+		var paths:Array<String> = ['shared:shaders/chromaticAberration.frag', 'shaders/chromaticAberration.frag'];
+		for (path in paths)
+		{
+			try
+			{
+				var text:String = Assets.getText(path);
+				if (text != null && text.length > 0 && text.indexOf('gl_FragColor') >= 0) return text;
+			}
+			catch (e:Dynamic) {}
+		}
+
+		return "#pragma header\n"
+			+ "uniform float strength;\n"
+			+ "void main()\n"
+			+ "{\n"
+			+ "    vec2 uv = openfl_TextureCoordv;\n"
+			+ "    if (strength <= 0.002)\n"
+			+ "    {\n"
+			+ "        gl_FragColor = flixel_texture2D(bitmap, uv);\n"
+			+ "        return;\n"
+			+ "    }\n"
+			+ "    vec2 dir = uv - vec2(0.5);\n"
+			+ "    float edge = 0.35 + dot(dir, dir) * 1.3;\n"
+			+ "    vec2 shift = dir * strength * 0.02 * edge;\n"
+			+ "    vec4 a = flixel_texture2D(bitmap, uv + shift);\n"
+			+ "    vec4 b = flixel_texture2D(bitmap, uv - shift);\n"
+			+ "    gl_FragColor = vec4(a.r, (a.g + b.g) * 0.5, b.b, a.a);\n"
+			+ "}\n";
+	}
+
+	function setStrength(value:Float):Void
+	{
+		if (shader == null) return;
+		try { shader.setFloat('strength', value); } catch (e:Dynamic) {}
+	}
+
+	/** Put the filter on the cameras that draw the picture. */
+	function apply(value:Float):Void
+	{
+		var list:Array<Dynamic> = null;
+		try { list = FlxG.cameras.list; } catch (e:Dynamic) {}
+		if (list == null) list = [];
+
+		if (list.length == 0)
+		{
+			try
+			{
+				if (FlxG.camera != null) list.push(FlxG.camera);
+			}
+			catch (e:Dynamic) {}
+		}
+
+		// A retry or a new song makes new cameras: drop the old ones first.
+		if (cameras.length > 0)
+		{
+			var stillThere:Bool = false;
+			for (cam in list)
+			{
+				if (cam == cameras[0])
+				{
+					stillThere = true;
+					break;
+				}
+			}
+
+			if (!stillThere) finish();
+		}
+
+		setStrength(value);
+
+		// The flash is still on screen: no camera needs the filter again.
+		if (cameras.length > 0) return;
+
+		var game:Dynamic = null;
+		var hud:Dynamic = null;
+		try { game = PlayState.instance.camGame; } catch (e:Dynamic) {}
+		try { hud = PlayState.instance.camHUD; } catch (e:Dynamic) {}
+
+		for (cam in list)
+		{
+			if (cam == null) continue;
+
+			// Only a camera that draws the picture. Every extra camera costs one
+			// more full screen shader pass, and that is what makes the game slow.
+			var draws:Bool = false;
+			try { draws = cam.visible; } catch (e:Dynamic) {}
+
+			// The stage camera and the HUD camera always count.
+			if (cam == game || cam == hud) draws = true;
+
+			if (!draws) continue;
+
+			try
+			{
+				var current:Array<Dynamic> = cam.filters;
+				if (current == null) current = [];
+				current = current.copy();
+
+				// Keep the other filters of the game, for example the stage lens.
+				if (!current.contains(filter)) current.push(filter);
+
+				cam.filters = current;
+				cameras.push(cam);
+			}
+			catch (e:Dynamic) {}
+		}
+	}
+
+	/** Take the filter off every camera and put the picture back to normal. */
+	function finish():Void
+	{
+		tween = null;
+
+		for (cam in cameras)
+		{
+			if (cam == null) continue;
+
+			try
+			{
+				var current:Array<Dynamic> = cam.filters;
+				if (current != null && current.contains(filter))
+				{
+					current = current.copy();
+					current.remove(filter);
+					cam.filters = (current.length > 0) ? current : null;
+				}
+			}
+			catch (e:Dynamic) {}
+		}
+
+		cameras = [];
+		setStrength(0.0);
+	}
+}

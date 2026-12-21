@@ -1,0 +1,40 @@
+{
+ "version": "2.2.4",
+ "songName": "AutoCorrection",
+ "artist": "NonsenseNH",
+ "charter": "Agua Tonica",
+ "offsets": { },
+ "playData": {
+  "difficulties": [
+   "hard"
+  ],
+  "characters": {
+   "player": "bf",
+   "girlfriend": "gf",
+   "opponent": "dad",
+   "opponentVocals": [
+    "dad"
+   ],
+   "playerVocals": [
+    "bf"
+   ]
+  },
+  "stage": "mainStage",
+  "noteStyle": "funkin",
+  "ratings": {
+   "normal": 0,
+   "hard": 9
+  },
+  "album": "autoCorrectionAlbum",
+  "previewEnd": 0
+ },
+ "generatedBy": "Friday Night Funkin' - v0.8.6",
+ "timeChanges": [
+  {
+   "t": 0,
+   "b": 0,
+   "bpm": 122,
+   "bt": [4, 4, 4, 4]
+  }
+ ]
+}

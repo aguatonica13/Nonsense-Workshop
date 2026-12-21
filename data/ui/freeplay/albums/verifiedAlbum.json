@@ -1,0 +1,7 @@
+{
+  "version": "1.0.0",
+  "name": "Verified",
+  "artists": ["NonsenseNH"],
+  "albumArtAsset": "freeplay/albumRoll/verifiedAlbum",
+  "albumTitleAsset": "freeplay/albumRoll/nhStuffText"
+}
